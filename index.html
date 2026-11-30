@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Playground</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #14161c; color: #e6e6e6; font-family: system-ui, sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid #2b2f3a; }
+  h1 { font-size: 17px; margin-right: auto; }
+  button { background: #272b36; color: inherit; border: 1px solid #3a3f4d; border-radius: 6px; padding: 7px 12px; font-size: 14px; cursor: pointer; }
+  button.primary { background: #2f855a; border-color: #38a169; }
+  label { font-size: 14px; display: flex; align-items: center; gap: 4px; }
+  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
+  section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+  section + section { border-left: 1px solid #2b2f3a; }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 14px; }
+  .tab.active { background: #3b5bdb; border-color: #4c6ef5; }
+  textarea { flex: 1; width: 100%; resize: none; border: 0; outline: 0; padding: 12px; background: #0e1014; color: #e6e6e6; font: 14px/1.5 ui-monospace, Consolas, monospace; white-space: pre; tab-size: 2; }
+  textarea[hidden] { display: none; }
+  iframe { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
+  #console { height: 140px; overflow: auto; background: #0e1014; padding: 6px 10px; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+  #console .error { color: #ff6b6b; }
+  #console .warn { color: #ffd43b; }
+  #clear { margin-left: auto; padding: 3px 9px; }
+  @media (max-width: 700px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+    section + section { border-left: 0; border-top: 1px solid #2b2f3a; }
+    #console { height: 80px; }
+    textarea { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Code Playground</h1>
+  <label><input type="checkbox" id="auto" checked> Auto-run</label>
+  <button id="run" class="primary" title="Ctrl/Cmd + Enter">▶ Run</button>
+  <button id="download">Download</button>
+  <button id="reset">Reset</button>
+</header>
+
+<main>
+  <section>
+    <div class="bar">
+      <button class="tab active" data-lang="html">HTML</button>
+      <button class="tab" data-lang="css">CSS</button>
+      <button class="tab" data-lang="js">JavaScript</button>
+    </div>
+    <textarea id="html" aria-label="HTML code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <textarea id="css" aria-label="CSS code" spellcheck="false" autocapitalize="off" autocomplete="off" hidden></textarea>
+    <textarea id="js" aria-label="JavaScript code" spellcheck="false" autocapitalize="off" autocomplete="off" hidden></textarea>
+  </section>
+  <section>
+    <div class="bar">Preview</div>
+    <iframe id="preview" title="Preview" sandbox="allow-scripts allow-modals allow-forms"></iframe>
+    <div class="bar">Console <button id="clear">Clear</button></div>
+    <div id="console"></div>
+  </section>
+</main>
+
+<script>
+const KEY = 'code-playground-v1';
+const starter = {
+  html: '<h1>Hello!</h1>\n<p>Edit the code and watch this update.</p>\n<button id="btn">Click me</button>',
+  css: 'body {\n  font-family: sans-serif;\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 20px;\n}',
+  js: 'let clicks = 0;\n\ndocument.getElementById("btn").addEventListener("click", () => {\n  clicks++;\n  console.log("Clicked " + clicks + " times");\n});'
+};
+const langs = ['html', 'css', 'js'];
+const $ = id => document.getElementById(id);
+const preview = $('preview');
+const log = $('console');
+let timer;
+
+function load() {
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  langs.forEach(l => $(l).value = saved && typeof saved[l] === 'string' ? saved[l] : starter[l]);
+}
+
+function save() {
+  const data = {};
+  langs.forEach(l => data[l] = $(l).value);
+  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
+}
+
+// Runs inside the preview and sends console output back to this page
+function bridge() {
+  const send = (type, text) => parent.postMessage({ playground: true, type, text }, '*');
+  const show = v => {
+    if (v instanceof Error) return v.toString();
+    if (typeof v === 'object') { try { return JSON.stringify(v); } catch (e) {} }
+    return String(v);
+  };
+  ['log', 'info', 'warn', 'error'].forEach(type => {
+    const original = console[type];
+    console[type] = (...args) => { send(type, args.map(show).join(' ')); original.apply(console, args); };
+  });
+  window.addEventListener('error', e => send('error', e.message));
+  window.addEventListener('unhandledrejection', e => send('error', String(e.reason)));
+}
+
+function build(withConsole) {
+  const css = $('css').value.replace(/<\/style/gi, '<\\/style');
+  const js = $('js').value.replace(/<\/script/gi, '<\\/script');
+  const helper = withConsole ? '<script>(' + bridge.toString() + ')();<\/script>\n' : '';
+  return '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+    helper + '<style>\n' + css + '\n</style>\n</head>\n<body>\n' +
+    $('html').value + '\n<script>\n' + js + '\n<\/script>\n</body>\n</html>';
+}
+
+function run() {
+  clearTimeout(timer);
+  log.textContent = '';
+  preview.srcdoc = build(true);
+}
+
+window.addEventListener('message', e => {
+  if (e.source !== preview.contentWindow || !e.data || !e.data.playground) return;
+  const line = document.createElement('div');
+  line.className = e.data.type;
+  line.textContent = e.data.text;
+  log.appendChild(line);
+  if (log.children.length > 200) log.firstChild.remove();
+  log.scrollTop = log.scrollHeight;
+});
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    langs.forEach(l => $(l).hidden = l !== tab.dataset.lang);
+  });
+});
+
+langs.forEach(l => {
+  $(l).addEventListener('input', () => {
+    save();
+    clearTimeout(timer);
+    if ($('auto').checked) timer = setTimeout(run, 800);
+  });
+  // Tab key indents; press Escape first to move focus out instead
+  let escaped = false;
+  $(l).addEventListener('keydown', e => {
+    if (e.key === 'Tab' && !e.shiftKey && !escaped) {
+      e.preventDefault();
+      const box = e.target;
+      box.setRangeText('  ', box.selectionStart, box.selectionEnd, 'end');
+      box.dispatchEvent(new Event('input'));
+    }
+    escaped = e.key === 'Escape';
+  });
+});
+
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
+});
+$('run').addEventListener('click', run);
+$('clear').addEventListener('click', () => log.textContent = '');
+
+$('download').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([build(false)], { type: 'text/html' }));
+  link.download = 'my-project.html';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+
+$('reset').addEventListener('click', () => {
+  if (!confirm('Replace your code with the starter example?')) return;
+  langs.forEach(l => $(l).value = starter[l]);
+  save();
+  run();
+});
+
+load();
+run();
+</script>
+</body>
+</html>
