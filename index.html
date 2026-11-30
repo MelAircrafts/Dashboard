@@ -25,6 +25,7 @@
   .w { left: 10px; top: 50%; transform: translateY(-50%); }
   #pointer { position: absolute; top: -14px; left: calc(50% - 8px); border: 8px solid transparent; border-top: 14px solid #ffd43b; border-bottom: 0; }
   #heading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+  #trail { display: block; width: 100%; aspect-ratio: 1; background: #0e1014; border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -55,6 +56,12 @@
   </dl>
   <p class="status" id="gpsStatus"></p>
   <button id="save" disabled>Save CSV</button>
+</section>
+
+<section>
+  <h2>Route trail (north is up)</h2>
+  <canvas id="trail" width="800" height="800" aria-label="Your route"></canvas>
+  <p style="font-size:13px;margin-top:8px"><span style="color:#38a169">●</span> Start &nbsp; <span style="color:#ff6b6b">●</span> Latest point &nbsp; <span id="scale"></span></p>
 </section>
 
 <script>
@@ -107,6 +114,43 @@ function distance(a, b) {
   return 12742000 * Math.asin(Math.sqrt(h));
 }
 
+const trail = [];
+
+function drawTrail() {
+  const ctx = $('trail').getContext('2d');
+  ctx.clearRect(0, 0, 800, 800);
+  if (!trail.length) return;
+  // Convert to metres east and north of the start
+  const start = trail[0];
+  const shrink = Math.cos(start.latitude * Math.PI / 180);
+  const points = trail.map(p => ({
+    x: ((p.longitude - start.longitude + 540) % 360 - 180) * 111195 * shrink,
+    y: (p.latitude - start.latitude) * 111195
+  }));
+  const xs = points.map(p => p.x), ys = points.map(p => p.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  // Show at least 50 metres across so small movements aren't magnified
+  const span = Math.max(maxX - minX, maxY - minY, 50);
+  const px = p => 400 + (p.x - (minX + maxX) / 2) * 720 / span;
+  const py = p => 400 - (p.y - (minY + maxY) / 2) * 720 / span;
+
+  ctx.strokeStyle = '#4c6ef5';
+  ctx.lineWidth = 6;
+  ctx.lineJoin = ctx.lineCap = 'round';
+  ctx.beginPath();
+  points.forEach((p, i) => i ? ctx.lineTo(px(p), py(p)) : ctx.moveTo(px(p), py(p)));
+  ctx.stroke();
+
+  [[points[0], '#38a169'], [points[points.length - 1], '#ff6b6b']].forEach(([p, colour]) => {
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(px(p), py(p), 12, 0, 2 * Math.PI);
+    ctx.fill();
+  });
+  put('scale', 'View is about ' + Math.round(span / 0.9) + ' m wide');
+}
+
 function onPosition(position) {
   const c = position.coords;
   rows.push([new Date(position.timestamp).toISOString(), c.latitude, c.longitude,
@@ -114,9 +158,9 @@ function onPosition(position) {
 
   // Ignore weak readings and small jitters
   if (c.accuracy <= 30) {
-    if (!last) last = c;
+    if (!last) { last = c; trail.push(c); drawTrail(); }
     const moved = distance(last, c);
-    if (moved > c.accuracy) { total += moved; last = c; }
+    if (moved > c.accuracy) { total += moved; last = c; trail.push(c); drawTrail(); }
   }
 
   put('lat', c.latitude.toFixed(6));
