@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GPS Dashboard</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #14161c; color: #e6e6e6; font-family: system-ui, sans-serif; padding: 16px; max-width: 480px; margin: 0 auto; }
+  h1 { font-size: 22px; margin: 12px 0; }
+  h2 { font-size: 15px; color: #9aa4b8; margin-bottom: 10px; }
+  section { background: #1e212b; border-radius: 12px; padding: 14px; margin-top: 12px; }
+  button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 8px; background: #2f855a; color: #fff; }
+  button:disabled { opacity: .5; }
+  #save { background: #3b5bdb; margin-top: 12px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+  dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .status { font-size: 13px; color: #ffd43b; margin-top: 8px; }
+  #dial { width: 190px; height: 190px; margin: 14px auto 6px; border: 3px solid #3a3f4d; border-radius: 50%; position: relative; }
+  #rose { position: absolute; inset: 0; }
+  #rose span { position: absolute; font-weight: bold; }
+  .n { top: 8px; left: 50%; transform: translateX(-50%); color: #ff6b6b; }
+  .s { bottom: 8px; left: 50%; transform: translateX(-50%); }
+  .e { right: 10px; top: 50%; transform: translateY(-50%); }
+  .w { left: 10px; top: 50%; transform: translateY(-50%); }
+  #pointer { position: absolute; top: -14px; left: calc(50% - 8px); border: 8px solid transparent; border-top: 14px solid #ffd43b; border-bottom: 0; }
+  #heading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; }
+</style>
+</head>
+<body>
+<h1>GPS Dashboard</h1>
+<button id="start">Start</button>
+
+<section>
+  <h2>Compass</h2>
+  <div id="dial">
+    <div id="rose"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="w">W</span></div>
+    <div id="pointer"></div>
+    <div id="heading">--</div>
+  </div>
+  <p class="status" id="compassStatus">Tap Start.</p>
+</section>
+
+<section>
+  <h2>GPS</h2>
+  <dl>
+    <dt>Latitude</dt><dd id="lat">--</dd>
+    <dt>Longitude</dt><dd id="lon">--</dd>
+    <dt>Accuracy</dt><dd id="acc">--</dd>
+    <dt>Altitude</dt><dd id="alt">--</dd>
+    <dt>Speed</dt><dd id="speed">--</dd>
+    <dt>Direction of travel</dt><dd id="course">--</dd>
+    <dt>Distance</dt><dd id="dist">--</dd>
+    <dt>Readings</dt><dd id="count">0</dd>
+  </dl>
+  <p class="status" id="gpsStatus"></p>
+  <button id="save" disabled>Save CSV</button>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const put = (id, text) => $(id).textContent = text;
+const show = (v, digits, unit) => Number.isFinite(v) ? v.toFixed(digits) + unit : 'not available';
+const rows = ['time,latitude,longitude,accuracy_m,altitude_m,speed_mps,course_deg'];
+let last = null, total = 0, turn = 0;
+
+function onCompass(event) {
+  const h = event.webkitCompassHeading; // iPhone Safari
+  if (!Number.isFinite(h) || h < 0) {
+    put('compassStatus', 'No compass reading.');
+    return;
+  }
+  const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  put('heading', Math.round(h) % 360 + '° ' + points[Math.round(h / 45) % 8]);
+  // Rotate the shortest way so the dial doesn't spin when passing north
+  turn += ((-h - turn) % 360 + 540) % 360 - 180;
+  $('rose').style.transform = 'rotate(' + turn + 'deg)';
+  put('compassStatus', '');
+}
+
+async function startCompass() {
+  if (!window.DeviceOrientationEvent) {
+    put('compassStatus', 'This device has no compass support.');
+    return;
+  }
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const answer = await DeviceOrientationEvent.requestPermission();
+      if (answer !== 'granted') {
+        put('compassStatus', 'Compass permission denied. Close Safari, reopen and try again.');
+        return;
+      }
+    }
+    put('compassStatus', 'Waiting for compass...');
+    window.addEventListener('deviceorientation', onCompass);
+  } catch (error) {
+    put('compassStatus', 'Compass error: ' + error.message);
+  }
+}
+
+// Distance in metres between two points
+function distance(a, b) {
+  const rad = d => d * Math.PI / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) *
+    Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+
+function onPosition(position) {
+  const c = position.coords;
+  rows.push([new Date(position.timestamp).toISOString(), c.latitude, c.longitude,
+    c.accuracy, c.altitude, c.speed, c.heading].join(','));
+
+  // Ignore weak readings and small jitters
+  if (c.accuracy <= 30) {
+    if (!last) last = c;
+    const moved = distance(last, c);
+    if (moved > c.accuracy) { total += moved; last = c; }
+  }
+
+  put('lat', c.latitude.toFixed(6));
+  put('lon', c.longitude.toFixed(6));
+  put('acc', show(c.accuracy, 0, ' m'));
+  put('alt', show(c.altitude, 0, ' m'));
+  put('speed', show(c.speed === null ? null : c.speed * 2.23694, 1, ' mph'));
+  put('course', show(c.heading, 0, '°'));
+  put('dist', total.toFixed(0) + ' m');
+  put('count', rows.length - 1);
+  put('gpsStatus', '');
+  $('save').disabled = false;
+}
+
+$('start').addEventListener('click', () => {
+  $('start').disabled = true;
+  put('start', 'Running');
+  startCompass(); // must be called straight from the tap on iPhone
+  if (!navigator.geolocation) {
+    put('gpsStatus', 'GPS is not supported.');
+    return;
+  }
+  put('gpsStatus', 'Waiting for GPS...');
+  navigator.geolocation.watchPosition(onPosition,
+    error => put('gpsStatus', 'GPS error: ' + error.message),
+    { enableHighAccuracy: true, maximumAge: 0 });
+});
+
+$('save').addEventListener('click', () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+  link.download = 'gps-log.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+});
+</script>
+</body>
+</html>
