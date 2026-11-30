@@ -3,179 +3,193 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Code Playground</title>
+<title>GPS Dashboard</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; background: #14161c; color: #e6e6e6; font-family: system-ui, sans-serif; }
-  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px; border-bottom: 1px solid #2b2f3a; }
-  h1 { font-size: 17px; margin-right: auto; }
-  button { background: #272b36; color: inherit; border: 1px solid #3a3f4d; border-radius: 6px; padding: 7px 12px; font-size: 14px; cursor: pointer; }
-  button.primary { background: #2f855a; border-color: #38a169; }
-  label { font-size: 14px; display: flex; align-items: center; gap: 4px; }
-  main { flex: 1; display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
-  section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
-  section + section { border-left: 1px solid #2b2f3a; }
-  .bar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 14px; }
-  .tab.active { background: #3b5bdb; border-color: #4c6ef5; }
-  textarea { flex: 1; width: 100%; resize: none; border: 0; outline: 0; padding: 12px; background: #0e1014; color: #e6e6e6; font: 14px/1.5 ui-monospace, Consolas, monospace; white-space: pre; tab-size: 2; }
-  textarea[hidden] { display: none; }
-  iframe { flex: 1; width: 100%; border: 0; background: #fff; min-height: 0; }
-  #console { height: 140px; overflow: auto; background: #0e1014; padding: 6px 10px; font: 13px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
-  #console .error { color: #ff6b6b; }
-  #console .warn { color: #ffd43b; }
-  #clear { margin-left: auto; padding: 3px 9px; }
-  @media (max-width: 700px) {
-    main { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-    section + section { border-left: 0; border-top: 1px solid #2b2f3a; }
-    #console { height: 80px; }
-    textarea { font-size: 16px; }
-  }
+  body { background: #14161c; color: #e6e6e6; font-family: system-ui, sans-serif; padding: 16px; max-width: 480px; margin: 0 auto; }
+  a { color: #8ab4ff; }
+  h1 { font-size: 22px; margin: 12px 0; }
+  h2 { font-size: 15px; color: #9aa4b8; margin-bottom: 10px; }
+  section { background: #1e212b; border-radius: 12px; padding: 14px; margin-top: 12px; }
+  button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 8px; background: #2f855a; color: #fff; }
+  button:disabled { opacity: .5; }
+  #save { background: #3b5bdb; margin-top: 12px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
+  dd { text-align: right; font-variant-numeric: tabular-nums; }
+  .status { font-size: 13px; color: #ffd43b; margin-top: 8px; }
+  #dial { width: 190px; height: 190px; margin: 14px auto 6px; border: 3px solid #3a3f4d; border-radius: 50%; position: relative; }
+  #rose { position: absolute; inset: 0; }
+  #rose span { position: absolute; font-weight: bold; }
+  .n { top: 8px; left: 50%; transform: translateX(-50%); color: #ff6b6b; }
+  .s { bottom: 8px; left: 50%; transform: translateX(-50%); }
+  .e { right: 10px; top: 50%; transform: translateY(-50%); }
+  .w { left: 10px; top: 50%; transform: translateY(-50%); }
+  #pointer { position: absolute; top: -14px; left: calc(50% - 8px); border: 8px solid transparent; border-top: 14px solid #ffd43b; border-bottom: 0; }
+  #heading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; }
 </style>
 </head>
 <body>
-<header>
-  <h1>Code Playground</h1>
-  <label><input type="checkbox" id="auto" checked> Auto-run</label>
-  <button id="run" class="primary" title="Ctrl/Cmd + Enter">▶ Run</button>
-  <button id="download">Download</button>
-  <button id="reset">Reset</button>
-</header>
+<a href="index.html">← Playground</a>
+<h1>GPS Dashboard</h1>
+<button id="start">Start</button>
 
-<main>
-  <section>
-    <div class="bar">
-      <button class="tab active" data-lang="html">HTML</button>
-      <button class="tab" data-lang="css">CSS</button>
-      <button class="tab" data-lang="js">JavaScript</button>
-    </div>
-    <textarea id="html" aria-label="HTML code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
-    <textarea id="css" aria-label="CSS code" spellcheck="false" autocapitalize="off" autocomplete="off" hidden></textarea>
-    <textarea id="js" aria-label="JavaScript code" spellcheck="false" autocapitalize="off" autocomplete="off" hidden></textarea>
-  </section>
-  <section>
-    <div class="bar">Preview</div>
-    <iframe id="preview" title="Preview" sandbox="allow-scripts allow-modals allow-forms"></iframe>
-    <div class="bar">Console <button id="clear">Clear</button></div>
-    <div id="console"></div>
-  </section>
-</main>
+<section>
+  <h2>Compass</h2>
+  <div id="dial">
+    <div id="rose"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="w">W</span></div>
+    <div id="pointer"></div>
+    <div id="heading">--</div>
+  </div>
+  <p class="status" id="compassStatus">Tap Start.</p>
+</section>
+
+<section>
+  <h2>GPS</h2>
+  <dl>
+    <dt>Latitude</dt><dd id="lat">--</dd>
+    <dt>Longitude</dt><dd id="lon">--</dd>
+    <dt>Accuracy</dt><dd id="acc">--</dd>
+    <dt>Altitude</dt><dd id="alt">--</dd>
+    <dt>Speed</dt><dd id="speed">--</dd>
+    <dt>Direction of travel</dt><dd id="course">--</dd>
+    <dt>Distance</dt><dd id="dist">--</dd>
+    <dt>Readings</dt><dd id="count">0</dd>
+  </dl>
+  <p class="status" id="gpsStatus"></p>
+  <button id="save" disabled>Save CSV</button>
+</section>
+
+<section>
+  <h2>Weather where you are</h2>
+  <dl>
+    <dt>Temperature</dt><dd id="temp">--</dd>
+    <dt>Feels like</dt><dd id="feels">--</dd>
+    <dt>Wind</dt><dd id="wind">--</dd>
+    <dt>Rain / snow now</dt><dd id="rain">--</dd>
+  </dl>
+  <p class="status" id="weatherStatus"></p>
+  <p style="font-size:13px;margin-top:8px">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a>. Your approximate location is sent to it.</p>
+</section>
 
 <script>
-const KEY = 'code-playground-v1';
-const starter = {
-  html: '<h1>Hello!</h1>\n<p>Edit the code and watch this update.</p>\n<button id="btn">Click me</button>',
-  css: 'body {\n  font-family: sans-serif;\n  text-align: center;\n}\n\nbutton {\n  padding: 10px 20px;\n}',
-  js: 'let clicks = 0;\n\ndocument.getElementById("btn").addEventListener("click", () => {\n  clicks++;\n  console.log("Clicked " + clicks + " times");\n});'
-};
-const langs = ['html', 'css', 'js'];
 const $ = id => document.getElementById(id);
-const preview = $('preview');
-const log = $('console');
-let timer;
+const put = (id, text) => $(id).textContent = text;
+const show = (v, digits, unit) => Number.isFinite(v) ? v.toFixed(digits) + unit : 'not available';
+const rows = ['time,latitude,longitude,accuracy_m,altitude_m,speed_mps,course_deg'];
+let last = null, total = 0, weatherTime = 0, turn = 0;
 
-function load() {
-  let saved = null;
-  try { saved = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-  langs.forEach(l => $(l).value = saved && typeof saved[l] === 'string' ? saved[l] : starter[l]);
+function onCompass(event) {
+  const h = event.webkitCompassHeading; // iPhone Safari
+  if (!Number.isFinite(h) || h < 0) {
+    put('compassStatus', 'No compass reading.');
+    return;
+  }
+  const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  put('heading', Math.round(h) % 360 + '° ' + points[Math.round(h / 45) % 8]);
+  // Rotate the shortest way so the dial doesn't spin when passing north
+  turn += ((-h - turn) % 360 + 540) % 360 - 180;
+  $('rose').style.transform = 'rotate(' + turn + 'deg)';
+  put('compassStatus', '');
 }
 
-function save() {
-  const data = {};
-  langs.forEach(l => data[l] = $(l).value);
-  try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {}
-}
-
-// Runs inside the preview and sends console output back to this page
-function bridge() {
-  const send = (type, text) => parent.postMessage({ playground: true, type, text }, '*');
-  const show = v => {
-    if (v instanceof Error) return v.toString();
-    if (typeof v === 'object') { try { return JSON.stringify(v); } catch (e) {} }
-    return String(v);
-  };
-  ['log', 'info', 'warn', 'error'].forEach(type => {
-    const original = console[type];
-    console[type] = (...args) => { send(type, args.map(show).join(' ')); original.apply(console, args); };
-  });
-  window.addEventListener('error', e => send('error', e.message));
-  window.addEventListener('unhandledrejection', e => send('error', String(e.reason)));
-}
-
-function build(withConsole) {
-  const css = $('css').value.replace(/<\/style/gi, '<\\/style');
-  const js = $('js').value.replace(/<\/script/gi, '<\\/script');
-  const helper = withConsole ? '<script>(' + bridge.toString() + ')();<\/script>\n' : '';
-  return '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n' +
-    '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
-    helper + '<style>\n' + css + '\n</style>\n</head>\n<body>\n' +
-    $('html').value + '\n<script>\n' + js + '\n<\/script>\n</body>\n</html>';
-}
-
-function run() {
-  clearTimeout(timer);
-  log.textContent = '';
-  preview.srcdoc = build(true);
-}
-
-window.addEventListener('message', e => {
-  if (e.source !== preview.contentWindow || !e.data || !e.data.playground) return;
-  const line = document.createElement('div');
-  line.className = e.data.type;
-  line.textContent = e.data.text;
-  log.appendChild(line);
-  if (log.children.length > 200) log.firstChild.remove();
-  log.scrollTop = log.scrollHeight;
-});
-
-document.querySelectorAll('.tab').forEach(tab => {
-  tab.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
-    langs.forEach(l => $(l).hidden = l !== tab.dataset.lang);
-  });
-});
-
-langs.forEach(l => {
-  $(l).addEventListener('input', () => {
-    save();
-    clearTimeout(timer);
-    if ($('auto').checked) timer = setTimeout(run, 800);
-  });
-  // Tab key indents; press Escape first to move focus out instead
-  let escaped = false;
-  $(l).addEventListener('keydown', e => {
-    if (e.key === 'Tab' && !e.shiftKey && !escaped) {
-      e.preventDefault();
-      const box = e.target;
-      box.setRangeText('  ', box.selectionStart, box.selectionEnd, 'end');
-      box.dispatchEvent(new Event('input'));
+async function startCompass() {
+  if (!window.DeviceOrientationEvent) {
+    put('compassStatus', 'This device has no compass support.');
+    return;
+  }
+  try {
+    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const answer = await DeviceOrientationEvent.requestPermission();
+      if (answer !== 'granted') {
+        put('compassStatus', 'Compass permission denied. Close Safari, reopen and try again.');
+        return;
+      }
     }
-    escaped = e.key === 'Escape';
-  });
+    put('compassStatus', 'Waiting for compass...');
+    window.addEventListener('deviceorientation', onCompass);
+  } catch (error) {
+    put('compassStatus', 'Compass error: ' + error.message);
+  }
+}
+
+// Distance in metres between two points
+function distance(a, b) {
+  const rad = d => d * Math.PI / 180;
+  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
+    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) *
+    Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
+  return 12742000 * Math.asin(Math.sqrt(h));
+}
+
+async function getWeather(c) {
+  // At most one request every 10 minutes
+  if (Date.now() - weatherTime < 600000) return;
+  weatherTime = Date.now();
+  put('weatherStatus', 'Loading weather...');
+  try {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + c.latitude.toFixed(2) +
+      '&longitude=' + c.longitude.toFixed(2) +
+      '&current=temperature_2m,apparent_temperature,precipitation,wind_speed_10m&wind_speed_unit=mph';
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const w = (await response.json()).current;
+    put('temp', w.temperature_2m + ' °C');
+    put('feels', w.apparent_temperature + ' °C');
+    put('wind', w.wind_speed_10m + ' mph');
+    put('rain', w.precipitation + ' mm');
+    put('weatherStatus', '');
+  } catch (error) {
+    weatherTime = Date.now() - 570000; // retry in about 30 seconds
+    put('weatherStatus', 'Weather error: ' + error.message);
+  }
+}
+
+function onPosition(position) {
+  const c = position.coords;
+  rows.push([new Date(position.timestamp).toISOString(), c.latitude, c.longitude,
+    c.accuracy, c.altitude, c.speed, c.heading].join(','));
+
+  // Ignore weak readings and small jitters
+  if (c.accuracy <= 30) {
+    if (!last) last = c;
+    const moved = distance(last, c);
+    if (moved > c.accuracy) { total += moved; last = c; }
+  }
+
+  put('lat', c.latitude.toFixed(6));
+  put('lon', c.longitude.toFixed(6));
+  put('acc', show(c.accuracy, 0, ' m'));
+  put('alt', show(c.altitude, 0, ' m'));
+  put('speed', show(c.speed === null ? null : c.speed * 2.23694, 1, ' mph'));
+  put('course', show(c.heading, 0, '°'));
+  put('dist', total.toFixed(0) + ' m');
+  put('count', rows.length - 1);
+  put('gpsStatus', '');
+  $('save').disabled = false;
+  getWeather(c);
+}
+
+$('start').addEventListener('click', () => {
+  $('start').disabled = true;
+  put('start', 'Running');
+  startCompass(); // must be called straight from the tap on iPhone
+  if (!navigator.geolocation) {
+    put('gpsStatus', 'GPS is not supported.');
+    return;
+  }
+  put('gpsStatus', 'Waiting for GPS...');
+  navigator.geolocation.watchPosition(onPosition,
+    error => put('gpsStatus', 'GPS error: ' + error.message),
+    { enableHighAccuracy: true, maximumAge: 0 });
 });
 
-document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); run(); }
-});
-$('run').addEventListener('click', run);
-$('clear').addEventListener('click', () => log.textContent = '');
-
-$('download').addEventListener('click', () => {
+$('save').addEventListener('click', () => {
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([build(false)], { type: 'text/html' }));
-  link.download = 'my-project.html';
+  link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
+  link.download = 'gps-log.csv';
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 });
-
-$('reset').addEventListener('click', () => {
-  if (!confirm('Replace your code with the starter example?')) return;
-  langs.forEach(l => $(l).value = starter[l]);
-  save();
-  run();
-});
-
-load();
-run();
 </script>
 </body>
 </html>
