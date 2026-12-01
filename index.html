@@ -1,201 +1,108 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
+<!doctype html>
+<html lang="en"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GPS Dashboard</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ride FCU">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Ride FCU</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #14161c; color: #e6e6e6; font-family: system-ui, sans-serif; padding: 16px; max-width: 480px; margin: 0 auto; }
-  h1 { font-size: 22px; margin: 12px 0; }
-  h2 { font-size: 15px; color: #9aa4b8; margin-bottom: 10px; }
-  section { background: #1e212b; border-radius: 12px; padding: 14px; margin-top: 12px; }
-  button { width: 100%; padding: 12px; font-size: 16px; border: 0; border-radius: 8px; background: #2f855a; color: #fff; }
-  button:disabled { opacity: .5; }
-  #save { background: #3b5bdb; margin-top: 12px; }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
-  dd { text-align: right; font-variant-numeric: tabular-nums; }
-  .status { font-size: 13px; color: #ffd43b; margin-top: 8px; }
-  #dial { width: 190px; height: 190px; margin: 14px auto 6px; border: 3px solid #3a3f4d; border-radius: 50%; position: relative; }
-  #rose { position: absolute; inset: 0; }
-  #rose span { position: absolute; font-weight: bold; }
-  .n { top: 8px; left: 50%; transform: translateX(-50%); color: #ff6b6b; }
-  .s { bottom: 8px; left: 50%; transform: translateX(-50%); }
-  .e { right: 10px; top: 50%; transform: translateY(-50%); }
-  .w { left: 10px; top: 50%; transform: translateY(-50%); }
-  #pointer { position: absolute; top: -14px; left: calc(50% - 8px); border: 8px solid transparent; border-top: 14px solid #ffd43b; border-bottom: 0; }
-  #heading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 26px; }
-  #trail { display: block; width: 100%; aspect-ratio: 1; background: #0e1014; border-radius: 8px; }
-</style>
-</head>
-<body>
-<h1>GPS Dashboard</h1>
-<button id="start">Start</button>
-
-<section>
-  <h2>Compass</h2>
-  <div id="dial">
-    <div id="rose"><span class="n">N</span><span class="e">E</span><span class="s">S</span><span class="w">W</span></div>
-    <div id="pointer"></div>
-    <div id="heading">--</div>
-  </div>
-  <p class="status" id="compassStatus">Tap Start.</p>
-</section>
-
-<section>
-  <h2>GPS</h2>
-  <dl>
-    <dt>Latitude</dt><dd id="lat">--</dd>
-    <dt>Longitude</dt><dd id="lon">--</dd>
-    <dt>Accuracy</dt><dd id="acc">--</dd>
-    <dt>Altitude</dt><dd id="alt">--</dd>
-    <dt>Speed</dt><dd id="speed">--</dd>
-    <dt>Direction of travel</dt><dd id="course">--</dd>
-    <dt>Distance</dt><dd id="dist">--</dd>
-    <dt>Readings</dt><dd id="count">0</dd>
-  </dl>
-  <p class="status" id="gpsStatus"></p>
-  <button id="save" disabled>Save CSV</button>
-</section>
-
-<section>
-  <h2>Route trail (north is up)</h2>
-  <canvas id="trail" width="800" height="800" aria-label="Your route"></canvas>
-  <p style="font-size:13px;margin-top:8px"><span style="color:#38a169">●</span> Start &nbsp; <span style="color:#ff6b6b">●</span> Latest point &nbsp; <span id="scale"></span></p>
-</section>
-
+:root{color-scheme:dark;--bg:#12171c;--panel:#3d4a57;--ink:#eef3f6;--mute:#a9b8c4;--amber:#ffb43a;--cyan:#41e0ff;--ok:#4be37a}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 -apple-system,system-ui,sans-serif;padding:calc(env(safe-area-inset-top) + 12px) max(14px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 16px) max(14px,env(safe-area-inset-left))}
+main{max-width:460px;margin:auto;display:grid;gap:12px}
+.fcu{display:grid;grid-template-columns:1fr 1fr;background:var(--panel);border-radius:8px;padding:12px 6px}
+.sel{display:grid;justify-items:center;gap:8px;min-width:0}
+.sel+.sel{border-left:1px solid #697885}
+.lab{font-weight:700;letter-spacing:.08em;font-size:13px}
+.win{background:#0a0d0f;color:var(--amber);font:700 38px ui-monospace,Menlo,monospace;width:130px;text-align:center;border-radius:4px;padding:4px 0}
+.knob{width:118px;height:118px;border-radius:50%;touch-action:none;cursor:grab;background:radial-gradient(circle,#59646d 0 42%,transparent 43%),repeating-conic-gradient(#1b2126 0 6deg,#8895a0 6deg 12deg);border:3px solid #151a1e;position:relative}
+.knob::after{content:"";position:absolute;left:50%;top:22px;width:5px;height:22px;margin-left:-2.5px;border-radius:3px;background:#fff}
+.step{display:flex;gap:18px}
+button{font:600 15px -apple-system,system-ui,sans-serif;color:var(--ink);background:#26313b;border:1px solid #8493a0;border-radius:6px;padding:10px 14px}
+.step button{width:48px;font-size:22px;padding:4px}
+#start{background:var(--ok);color:#06210f;border:0;font-size:18px;padding:14px}
+.read{display:grid;grid-template-columns:1fr 1fr 1fr;text-align:center}
+.read b{display:block;font:700 30px ui-monospace,Menlo,monospace}
+.read span{color:var(--mute);font-size:12px}
+.on b{color:var(--ok)}
+svg{display:block;width:100%;max-width:320px;margin:auto}
+svg text{fill:var(--ink);font:700 17px ui-monospace,Menlo,monospace}
+#msg{min-height:2.8em;color:var(--mute);text-align:center;margin:0}
+.row{display:flex;justify-content:space-between;gap:8px}
+</style></head><body>
+<main>
+<div class="fcu">
+ <div class="sel"><div class="lab">SPD <span id="unit">km/h</span></div><div class="win" id="sw"></div><div class="knob" id="sk" role="slider" tabindex="0" aria-label="Selected speed"></div><div class="step"><button data-k="s" data-d="-1" aria-label="Speed down">−</button><button data-k="s" data-d="1" aria-label="Speed up">+</button></div></div>
+ <div class="sel"><div class="lab">HDG °M</div><div class="win" id="hw"></div><div class="knob" id="hk" role="slider" tabindex="0" aria-label="Selected heading"></div><div class="step"><button data-k="h" data-d="-1" aria-label="Heading left">−</button><button data-k="h" data-d="1" aria-label="Heading right">+</button></div></div>
+</div>
+<div class="read">
+ <div id="sbox"><b id="spd">---</b><span id="sstat">GPS speed</span></div>
+ <div><b id="pts">0</b><span>points</span></div>
+ <div id="hbox"><b id="hdg">---</b><span id="hstat">heading</span></div>
+</div>
+<svg viewBox="-160 -170 320 330" role="img" aria-label="Compass with current and selected heading">
+ <circle r="150" fill="#0a0d0f" stroke="#697885" stroke-width="2"/>
+ <g id="rose"></g>
+ <g id="bug"><path d="M0 0V-112" stroke="var(--cyan)" stroke-width="4" stroke-dasharray="9 6"/><path d="M0 -148L-11 -126H11Z" fill="var(--cyan)"/></g>
+ <path d="M0 22V-92" stroke="var(--amber)" stroke-width="7"/><path d="M0 -120L-15 -88H15Z" fill="var(--amber)"/><circle r="9" fill="#eef3f6"/>
+ <path d="M0 -150L-8 -168H8Z" fill="#fff"/>
+</svg>
+<p id="msg">Amber arrow: where you point. Blue arrow: heading you selected. Tap Start.</p>
+<button id="start">Start GPS and compass</button>
+<div class="row"><button id="ub">Switch km/h / mph</button><button id="sync">Set HDG to current</button><button id="rst">Reset points</button></div>
+<p style="color:var(--mute);font-size:13px;text-align:center;margin:0">Set the dials while stopped and keep your eyes on the road. Obey speed limits and only follow a heading where it is safe and legal.</p>
+</main>
 <script>
-const $ = id => document.getElementById(id);
-const put = (id, text) => $(id).textContent = text;
-const show = (v, digits, unit) => Number.isFinite(v) ? v.toFixed(digits) + unit : 'not available';
-const rows = ['time,latitude,longitude,accuracy_m,altitude_m,speed_mps,course_deg'];
-let last = null, total = 0, turn = 0;
-
-function onCompass(event) {
-  const h = event.webkitCompassHeading; // iPhone Safari
-  if (!Number.isFinite(h) || h < 0) {
-    put('compassStatus', 'No compass reading.');
-    return;
-  }
-  const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  put('heading', Math.round(h) % 360 + '° ' + points[Math.round(h / 45) % 8]);
-  // Rotate the shortest way so the dial doesn't spin when passing north
-  turn += ((-h - turn) % 360 + 540) % 360 - 180;
-  $('rose').style.transform = 'rotate(' + turn + 'deg)';
-  put('compassStatus', '');
-}
-
-async function startCompass() {
-  if (!window.DeviceOrientationEvent) {
-    put('compassStatus', 'This device has no compass support.');
-    return;
-  }
-  try {
-    if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-      const answer = await DeviceOrientationEvent.requestPermission();
-      if (answer !== 'granted') {
-        put('compassStatus', 'Compass permission denied. Close Safari, reopen and try again.');
-        return;
-      }
-    }
-    put('compassStatus', 'Waiting for compass...');
-    window.addEventListener('deviceorientation', onCompass);
-  } catch (error) {
-    put('compassStatus', 'Compass error: ' + error.message);
-  }
-}
-
-// Distance in metres between two points
-function distance(a, b) {
-  const rad = d => d * Math.PI / 180;
-  const h = Math.sin(rad(b.latitude - a.latitude) / 2) ** 2 +
-    Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) *
-    Math.sin(rad(b.longitude - a.longitude) / 2) ** 2;
-  return 12742000 * Math.asin(Math.sqrt(h));
-}
-
-const trail = [];
-
-function drawTrail() {
-  const ctx = $('trail').getContext('2d');
-  ctx.clearRect(0, 0, 800, 800);
-  if (!trail.length) return;
-  // Convert to metres east and north of the start
-  const start = trail[0];
-  const shrink = Math.cos(start.latitude * Math.PI / 180);
-  const points = trail.map(p => ({
-    x: ((p.longitude - start.longitude + 540) % 360 - 180) * 111195 * shrink,
-    y: (p.latitude - start.latitude) * 111195
-  }));
-  const xs = points.map(p => p.x), ys = points.map(p => p.y);
-  const minX = Math.min(...xs), maxX = Math.max(...xs);
-  const minY = Math.min(...ys), maxY = Math.max(...ys);
-  // Show at least 50 metres across so small movements aren't magnified
-  const span = Math.max(maxX - minX, maxY - minY, 50);
-  const px = p => 400 + (p.x - (minX + maxX) / 2) * 720 / span;
-  const py = p => 400 - (p.y - (minY + maxY) / 2) * 720 / span;
-
-  ctx.strokeStyle = '#4c6ef5';
-  ctx.lineWidth = 6;
-  ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.beginPath();
-  points.forEach((p, i) => i ? ctx.lineTo(px(p), py(p)) : ctx.moveTo(px(p), py(p)));
-  ctx.stroke();
-
-  [[points[0], '#38a169'], [points[points.length - 1], '#ff6b6b']].forEach(([p, colour]) => {
-    ctx.fillStyle = colour;
-    ctx.beginPath();
-    ctx.arc(px(p), py(p), 12, 0, 2 * Math.PI);
-    ctx.fill();
-  });
-  put('scale', 'View is about ' + Math.round(span / 0.9) + ' m wide');
-}
-
-function onPosition(position) {
-  const c = position.coords;
-  rows.push([new Date(position.timestamp).toISOString(), c.latitude, c.longitude,
-    c.accuracy, c.altitude, c.speed, c.heading].join(','));
-
-  // Ignore weak readings and small jitters
-  if (c.accuracy <= 30) {
-    if (!last) { last = c; trail.push(c); drawTrail(); }
-    const moved = distance(last, c);
-    if (moved > c.accuracy) { total += moved; last = c; trail.push(c); drawTrail(); }
-  }
-
-  put('lat', c.latitude.toFixed(6));
-  put('lon', c.longitude.toFixed(6));
-  put('acc', show(c.accuracy, 0, ' m'));
-  put('alt', show(c.altitude, 0, ' m'));
-  put('speed', show(c.speed === null ? null : c.speed * 2.23694, 1, ' mph'));
-  put('course', show(c.heading, 0, '°'));
-  put('dist', total.toFixed(0) + ' m');
-  put('count', rows.length - 1);
-  put('gpsStatus', '');
-  $('save').disabled = false;
-}
-
-$('start').addEventListener('click', () => {
-  $('start').disabled = true;
-  put('start', 'Running');
-  startCompass(); // must be called straight from the tap on iPhone
-  if (!navigator.geolocation) {
-    put('gpsStatus', 'GPS is not supported.');
-    return;
-  }
-  put('gpsStatus', 'Waiting for GPS...');
-  navigator.geolocation.watchPosition(onPosition,
-    error => put('gpsStatus', 'GPS error: ' + error.message),
-    { enableHighAccuracy: true, maximumAge: 0 });
-});
-
-$('save').addEventListener('click', () => {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([rows.join('\n')], { type: 'text/csv' }));
-  link.download = 'gps-log.csv';
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
-});
+const $=id=>document.getElementById(id),mod=a=>((a%360)+360)%360,diff=(a,b)=>mod(a-b+180)-180,p3=n=>String(mod(Math.round(n))).padStart(3,"0");
+let st={s:20,h:0,mph:false,pts:0};
+try{Object.assign(st,JSON.parse(localStorage.getItem("ridefcu"))||{})}catch(e){}
+const save=()=>{try{localStorage.setItem("ridefcu",JSON.stringify(st))}catch(e){}};
+// compass rose
+let r="";for(let a=0;a<360;a+=10){const big=a%30===0;r+=`<path transform="rotate(${a})" d="M0 -148V${big?-132:-139}" stroke="#eef3f6" stroke-width="2"/>`;if(big){const t={0:"N",90:"E",180:"S",270:"W"}[a]??a/10;r+=`<text transform="rotate(${a})" y="-113" text-anchor="middle">${t}</text>`}}
+$("rose").innerHTML=r;
+const turn={s:st.s*8,h:st.h};
+function show(){$("sw").textContent=String(st.s).padStart(3,"0");$("hw").textContent=p3(st.h);$("unit").textContent=st.mph?"mph":"km/h";$("pts").textContent=st.pts;$("sk").style.transform=`rotate(${turn.s}deg)`;$("hk").style.transform=`rotate(${turn.h}deg)`;$("sk").setAttribute("aria-valuenow",st.s);$("hk").setAttribute("aria-valuenow",st.h);dirty=true}
+function bump(k,d){if(k==="s"){const n=Math.min(99,Math.max(0,st.s+d));turn.s+=(n-st.s)*8;st.s=n}else{st.h=mod(st.h+d);turn.h+=d}save();show()}
+// twist: one speed unit per 8 degrees of knob, one heading degree per 2 degrees
+for(const k of["s","h"]){const el=$(k+"k"),per=k==="s"?8:2;let last=null,acc=0;
+const ang=e=>{const b=el.parentNode.querySelector(".knob").getBoundingClientRect();return Math.atan2(e.clientY-b.top-b.height/2,e.clientX-b.left-b.width/2)*180/Math.PI};
+el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);last=ang(e);acc=0};
+el.onpointermove=e=>{if(last===null)return;const a=ang(e);acc+=diff(a,last);last=a;const n=Math.trunc(acc/per);if(n){acc-=n*per;bump(k,n)}};
+el.onpointerup=el.onpointercancel=()=>last=null;
+el.onkeydown=e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key];if(d){e.preventDefault();bump(k,d)}}}
+document.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>bump(b.dataset.k,+b.dataset.d));
+// compass: draw once per screen frame with light smoothing, no CSS transitions
+let target=null,shown=null,dirty=true,prev=0;
+function frame(t){const dt=Math.min(100,t-prev);prev=t;
+if(target!==null){if(shown===null){shown=target;dirty=true}const d=diff(target,shown);if(Math.abs(d)>.1){shown=mod(shown+d*(1-Math.exp(-dt/60)));dirty=true}}
+if(dirty){const h=shown??0;$("rose").setAttribute("transform",`rotate(${-h})`);$("bug").setAttribute("transform",`rotate(${st.h-h})`);$("hdg").textContent=shown===null?"---":p3(h);dirty=false}
+requestAnimationFrame(frame)}
+function orient(e){let h=null;if(typeof e.webkitCompassHeading==="number"&&e.webkitCompassHeading>=0)h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!==null)h=360-e.alpha;if(h!==null){target=mod(h+(screen.orientation?.angle||0));seen=Date.now()}}
+let ms=null,fix=0,seen=0,sh=0,hh=0,started=false;
+async function start(){
+ const msg=t=>$("msg").textContent=t;msg("Waiting for GPS and compass…");
+ try{if(typeof DeviceOrientationEvent!=="undefined"&&DeviceOrientationEvent.requestPermission){if(await DeviceOrientationEvent.requestPermission()!=="granted")msg("Compass permission was refused. Close the app, reopen it and allow motion access.")}
+ addEventListener("ondeviceorientationabsolute"in window?"deviceorientationabsolute":"deviceorientation",orient)}catch(e){msg("The compass could not start.")}
+ if(started)return;
+ if(!navigator.geolocation)return msg("This browser has no GPS access.");
+ started=true;
+ navigator.geolocation.watchPosition(p=>{const v=p.coords.speed;ms=v===null||v<0?null:v;fix=Date.now();msg("Running. 1 point per second on speed, 1 on heading, while moving.")},
+ e=>msg(e.code===1?"Location is blocked. Allow it in Settings, and check this page is on an https address.":"No GPS signal yet. Try outdoors."),{enableHighAccuracy:true,maximumAge:0});
+ wake()}
+const wake=()=>navigator.wakeLock?.request("screen").catch(()=>{});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&started)wake()});
+// scoring: must be moving, with fresh readings, held for 3 seconds before points start
+setInterval(()=>{const now=Date.now(),live=ms!==null&&now-fix<3000,v=live?ms*(st.mph?2.23694:3.6):null,moving=live&&ms>1;
+ $("spd").textContent=live?Math.round(v):"---";
+ const on={s:!document.hidden&&moving&&Math.abs(v-st.s)<=2,h:!document.hidden&&moving&&target!==null&&now-seen<3000&&Math.abs(diff(target,st.h))<=10};
+ sh=on.s?sh+1:0;hh=on.h?hh+1:0;
+ if(sh>3)st.pts++;if(hh>3)st.pts++;if(sh>3||hh>3){save();$("pts").textContent=st.pts}
+ for(const[k,n,l]of[["s",sh,"GPS speed"],["h",hh,"heading"]]){$(k+"box").className=n>3?"on":"";$(k+"stat").textContent=n>3?"scoring":n?"hold "+(4-n)+"…":l}},1000);
+$("start").onclick=start;
+$("ub").onclick=()=>{st.mph=!st.mph;const n=Math.min(99,Math.round(st.s*(st.mph?.621371:1.609344)));turn.s+=(n-st.s)*8;st.s=n;sh=0;save();show()};
+$("sync").onclick=()=>{if(target!==null){bump("h",diff(Math.round(target),st.h))}};
+let armed;$("rst").onclick=e=>{const b=e.target;if(!armed){b.textContent="Tap again";armed=setTimeout(()=>{armed=0;b.textContent="Reset points"},3000)}else{clearTimeout(armed);armed=0;b.textContent="Reset points";st.pts=0;save();show()}};
+show();requestAnimationFrame(frame);
 </script>
-</body>
-</html>
+</body></html>
